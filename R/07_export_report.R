@@ -1,23 +1,49 @@
 # R/07_export_report.R
 # Generator karty planowanej sesji i eksport raportu do HTML oraz CSV (UTF-8 z BOM) (HU-14)
 
+# W planerze data wiersza jest technicznym kluczem miesiąca, a nie terminem sesji.
+session_export_filename <- function(spot_row, profile, extension) {
+  if (identical(profile$data_mode, "seasonal")) {
+    return(sprintf("SWELL-GEAR_Sezon_%s_%02d.%s", spot_row$spot_id, profile$seasonal_month, extension))
+  }
+  sprintf("SWELL-GEAR_Sesja_%s_%s.%s", spot_row$spot_id, as.character(spot_row$date), extension)
+}
+
+session_period <- function(spot_row, profile) {
+  if (identical(profile$data_mode, "seasonal")) {
+    months_pl <- c(
+      "Styczeń", "Luty", "Marzec", "Kwiecień", "Maj", "Czerwiec",
+      "Lipiec", "Sierpień", "Wrzesień", "Październik", "Listopad", "Grudzień"
+    )
+    return(list(
+      date = "", month = profile$seasonal_month, period = months_pl[as.integer(profile$seasonal_month)],
+      mode = "Planer sezonowy · statystyki z 5 lat", offline = FALSE, timestamp = ""
+    ))
+  }
+
+  date <- as.Date(spot_row$date)
+  source <- if (isTRUE(spot_row$is_estimated)) "Szacowana wysokość i okres fali" else "Prognoza morska"
+  timestamp <- if (inherits(profile$timestamp, "POSIXt") && !is.na(profile$timestamp)) {
+    format(profile$timestamp, "%d.%m.%Y %H:%M", tz = "Europe/Warsaw")
+  } else {
+    ""
+  }
+  list(
+    date = as.character(date), month = "", period = format(date, "%d.%m.%Y"),
+    mode = sprintf("%s · dzień %d z 14", source, profile$forecast_day),
+    offline = isTRUE(profile$is_offline), timestamp = timestamp
+  )
+}
+
 #' Tworzy jednowierszową tabelę podsumowującą sesję surfingową na potrzeby eksportu CSV
 build_session_export_table <- function(spot_row, gear, profile) {
-  mode_str <- if (identical(profile$data_mode, "seasonal")) {
-    sprintf("Planer Sezonowy (miesiąc %d)", profile$seasonal_month)
-  } else {
-    sprintf("Prognoza 14-dniowa (dzień %d: %s)", profile$forecast_day, as.character(spot_row$date))
-  }
-
-  safety_str <- if (isTRUE(spot_row$is_safe)) {
-    "Dopuszczony"
-  } else {
-    paste0("Odrzucony: ", spot_row$reject_reason)
-  }
+  period <- session_period(spot_row, profile)
+  admitted <- isTRUE(spot_row$is_safe)
+  safety_str <- if (admitted) "Dopuszczony" else paste("Odrzucony –", spot_row$reject_reason)
 
   data.frame(
-    Data_sesji = as.character(spot_row$date),
-    Tryb_analizy = mode_str,
+    Data_sesji = period$date,
+    Tryb_analizy = paste(period$mode, period$period, sep = " · "),
     Spot_ID = spot_row$spot_id,
     Nazwa_spotu = spot_row$name,
     Kraj = spot_row$country,
@@ -43,12 +69,15 @@ build_session_export_table <- function(spot_row, gear, profile) {
     Waga_surfera_kg = profile$weight_kg,
     Poziom_surfera = profile$level,
     Wrazliwosc_na_zimno = profile$cold_sensitivity,
-    Rekomendowana_deska = gear$board_type,
-    Litraz_deski_L = gear$volume_l,
-    Uklad_statecznikow = gear$fin_setup,
-    Rekomendowana_pianka = gear$wetsuit,
-    Akcesoria_termiczne = gear$accessories,
-    Wosk = gear$wax,
+    Rekomendowana_deska = if (admitted) gear$board_type else "",
+    Litraz_deski_L = if (admitted) gear$volume_l else "",
+    Uklad_statecznikow = if (admitted) gear$fin_setup else "",
+    Rekomendowana_pianka = if (admitted) gear$wetsuit else "",
+    Akcesoria_termiczne = if (admitted) gear$accessories else "",
+    Wosk = if (admitted) gear$wax else "",
+    Miesiac_planera = period$month,
+    Prognoza_offline = if (!nzchar(period$date)) "" else if (period$offline) "Tak" else "Nie",
+    Pobrano_prognoze_czas_polski = period$timestamp,
     stringsAsFactors = FALSE
   )
 }
@@ -81,135 +110,267 @@ write_session_csv <- function(file_path, spot_row, gear, profile) {
   invisible(file_path)
 }
 
-#' Zapisuje samodzielną, estetyczną kartę planowanej sesji w formacie HTML5
+# Autonomiczna karta korzysta tylko z czcionek systemowych i stylów osadzonych w pliku.
+session_card_css <- r"(
+  :root {
+    --ink: #102f41;
+    --muted: #506975;
+    --line: #d3e2e7;
+    --teal: #007f79;
+    --blue: #2377ce;
+    --paper: #f2f6f7;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: clamp(12px, 3vw, 36px);
+    background: var(--paper);
+    color: var(--ink);
+    font: 15px/1.5 Manrope, 'Segoe UI', system-ui, sans-serif;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+  main {
+    max-width: 860px;
+    margin: auto;
+    border-radius: 20px;
+    border: 1px solid var(--line);
+    background: white;
+    padding: 0 clamp(16px, 4vw, 40px);
+    box-shadow: 0 8px 30px #102f410a;
+  }
+  h1, h2, p, dl, dd { margin: 0; }
+  h1 { font-size: clamp(1.6em, 4vw, 2.2em); line-height: 1.15; letter-spacing: -.035em; }
+  h2 { font-size: 1.18em; line-height: 1.25; letter-spacing: -.02em; margin-bottom: .65em; }
+  header, footer, .brand, .title { display: flex; align-items: center; gap: .75em; }
+  header, footer, .title { justify-content: space-between; }
+  header { padding-block: 1em; border-bottom: 1px solid var(--line); }
+  .brand { letter-spacing: .04em; font-weight: 800; }
+  .brand svg { color: var(--teal); }
+  button {
+    background: white;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    font: inherit;
+    font-size: .9em;
+    font-weight: 650;
+    color: var(--ink);
+    padding: .65em 1em;
+    min-height: 44px;
+    cursor: pointer;
+  }
+  button:hover { background: var(--paper); border-color: var(--teal); }
+  button:focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; }
+  .title { padding-block: 1.4em; }
+  .period { font-weight: 700; color: var(--teal); margin-bottom: .4em; }
+  .sub { margin-top: .5em; color: var(--muted); font-size: .92em; }
+  .score { text-align: right; flex: none; }
+  .score strong { display: block; color: var(--teal); font-size: 2.2em; line-height: 1.15; }
+  .score span, dt, footer { color: var(--muted); font-size: .9em; }
+  .note {
+    margin: 0 0 1.2em;
+    border-left: 4px solid #ca611e;
+    background: #fff5ea;
+    color: #803907;
+    border-radius: 0 10px 10px 0;
+    padding: .8em 1em;
+  }
+  .note strong { display: block; }
+  .rejected { color: #942a24; background: #fff2f0; border-color: #bf453d; }
+  .metrics {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 1em;
+    padding: 1.1em;
+    background: var(--paper);
+    border-radius: 12px;
+    border: 1px solid var(--line);
+  }
+  .metrics strong { display: block; font-size: 1.45em; letter-spacing: -.025em; }
+  .metrics span { font-size: .9em; color: var(--muted); display: block; }
+  .spot { margin-block: 1.4em; }
+  .spot dl, .gear { display: grid; column-gap: 1.5em; }
+  .spot dl { grid-template-columns: repeat(3, 1fr); margin: .8em 0; row-gap: .5em; }
+  .spot dd, .gear dd { font-weight: 600; }
+  .gear { grid-template-columns: 1fr 1fr; margin-bottom: 1.4em; }
+  .gear dl div {
+    border-top: 1px solid var(--line);
+    padding-block: .55em;
+    display: grid;
+    grid-template-columns: 30% 1fr;
+    column-gap: .5em;
+    align-items: baseline;
+  }
+  .gear dt { overflow-wrap: normal; }
+  .profile { border-top: 1px solid var(--line); padding-block: 1.2em; }
+  .profile h2 { margin-bottom: .3em; }
+  footer { flex-wrap: wrap; border-top: 1px solid var(--line); padding-block: 1em; font-size: .8em; }
+  @media screen and (max-width: 760px) {
+    .metrics, .spot dl { grid-template-columns: 1fr 1fr; }
+    .gear { grid-template-columns: 1fr; row-gap: 1em; }
+  }
+  @media screen and (max-width: 560px) {
+    .title { flex-direction: column; align-items: stretch; }
+    .score { text-align: left; display: flex; align-items: center; gap: .8em; }
+    .score strong { font-size: 1.6em; }
+    .metrics { padding: .85em; }
+    .metrics strong { font-size: 1.25em; }
+    .spot dl { grid-template-columns: 1fr; }
+    .gear dl div { grid-template-columns: 35% 1fr; }
+  }
+  @media screen and (max-width: 380px) {
+    .gear dl div { grid-template-columns: 1fr; }
+    .brand { gap: .4em; font-size: .9em; }
+    .metrics { gap: .75em; }
+  }
+  @page { size: A4; margin: 13mm; }
+  @media print {
+    body { font-size: 10pt; padding: 0; background: white; }
+    button { display: none; }
+    main { padding: 0; border: 0; box-shadow: none; }
+    header, footer { padding-block: .65em; }
+    .title, .profile { padding-block: 1em; }
+    .title, .note, section, .gear, .metrics { break-inside: avoid; }
+    .spot { margin-block: 1em; }
+    .gear { margin-bottom: .65em; }
+  }
+)"
+
+#' Zapisuje samodzielną kartę sesji w formacie HTML5
 write_session_html <- function(file_path, spot_row, gear, profile) {
-  esc <- htmltools::htmlEscape
+  t <- htmltools::tags
+  period <- session_period(spot_row, profile)
+  admitted <- isTRUE(spot_row$is_safe)
+  seasonal <- identical(profile$data_mode, "seasonal")
+  title <- if (seasonal) "Karta sezonowa" else "Karta sesji"
+  exported <- format(Sys.time(), "%d.%m.%Y %H:%M", tz = "Europe/Warsaw")
 
-  mode_str <- if (identical(profile$data_mode, "seasonal")) {
-    sprintf("Planer Sezonowy • Miesiąc %d (statystyki 5-letnie)", profile$seasonal_month)
+  # Tekst z bazy spotów trafia do węzłów tekstowych, które htmltools automatycznie koduje.
+  number <- function(x, unit = "", digits = 1) {
+    if (!is.finite(x)) return("—")
+    paste0(formatC(x, format = "f", digits = digits, decimal.mark = ","), unit)
+  }
+  metric <- function(term, value, detail) {
+    t$div(t$dt(term), t$dd(t$strong(value), t$span(detail)))
+  }
+  field <- function(term, value) t$div(t$dt(term), t$dd(value))
+  source_label <- if (nzchar(period$timestamp)) {
+    paste("Open-Meteo · pobrano", period$timestamp)
   } else {
-    sprintf(
-      "Prognoza 14-dniowa • Dzień %d (%s)%s",
-      profile$forecast_day,
-      as.character(spot_row$date),
-      if (isTRUE(spot_row$is_estimated)) " [estymacja hybrydowa]" else " [prognoza morska]"
-    )
+    "Open-Meteo"
   }
 
-  badge_html <- if (isTRUE(spot_row$is_safe)) {
-    sprintf(
-      "<div class='score-pill score-ok'><div class='score-val'>%.1f%%</div><div class='score-sub'>TOPSIS &bull; miejsce #%d</div></div>",
-      spot_row$topsis_score, spot_row$rank
+  page <- t$html(
+    lang = "pl",
+    t$head(
+      t$meta(charset = "UTF-8"),
+      t$meta(name = "viewport", content = "width=device-width, initial-scale=1"),
+      t$title(paste(spot_row$name, period$period, "SWELL-GEAR", sep = " · ")),
+      t$style(htmltools::HTML(session_card_css))
+    ),
+    t$body(
+      t$main(
+        t$header(
+          t$div(
+            class = "brand",
+            htmltools::HTML("<svg aria-hidden='true' width='36' height='33' xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 44'>
+<circle cx='34' cy='10' r='7' fill='#ffac64'/>
+<path fill='#00847e' d='M1 30C15 29 9 2 28 3c-3 2-7 6-7 11 0 9 9 14 25 8-7 8-19 10-28 5-6 4-11 5-17 3Z'/>
+<path fill='#10b3a5' d='M3 36c9-1 12-6 19-4 9 3 14 3 22-1-8 9-16 9-24 6-6-2-10 2-17-1Z'/>
+</svg>"),
+            "SWELL-GEAR"
+          ),
+          t$button(type = "button", onclick = "window.print()", "Drukuj kartę")
+        ),
+        t$div(
+          class = "title",
+          t$div(
+            t$p(class = "period", paste(title, period$period, sep = " · ")),
+            t$h1(spot_row$name),
+            t$p(class = "sub", paste(spot_row$country, period$mode, sep = " · "))
+          ),
+          if (admitted) t$div(
+            class = "score",
+            t$strong(number(spot_row$topsis_score, "%")),
+            t$span(paste0("TOPSIS · ", spot_row$rank, ". miejsce"))
+          )
+        ),
+        if (!admitted) t$p(
+          class = "note rejected",
+          t$strong("Spot odrzucony dla Twojego profilu"),
+          spot_row$reject_reason
+        ),
+        if (period$offline) t$p(
+          class = "note",
+          t$strong("Tryb offline · zapisana prognoza"),
+          if (nzchar(period$timestamp)) paste("Prognozę pobrano", period$timestamp, "czasu polskiego. "),
+          "Warunki mogły się zmienić. Odśwież prognozę przed wyjazdem."
+        ),
+        t$dl(
+          class = "metrics",
+          metric("Fala", number(spot_row$wave_height, " m", 2),
+                 paste(number(spot_row$wave_period, " s"), deg_to_compass(spot_row$wave_dir), sep = " · ")),
+          metric("Wiatr", number(spot_row$wind_speed, " km/h", 0),
+                 paste(deg_to_compass(spot_row$wind_dir), spot_row$wind_relation, sep = " · ")),
+          metric("Woda", number(spot_row$water_temp, "°C"),
+                 paste("Powietrze", number(spot_row$air_temp, "°C"))),
+          metric("Tłok", number(spot_row$crowd_level, "/10", 0), "Typowe obłożenie")
+        ),
+        t$section(
+          class = "spot",
+          t$h2("Warunki na spocie"),
+          t$p(spot_row$wave_description),
+          t$dl(
+            field("Dno", spot_row$bottom_type),
+            field("Optymalny pływ", spot_row$optimal_tide),
+            field("Minimalny poziom", spot_row$min_level)
+          ),
+          t$p(class = "note", t$strong("Lokalne zagrożenia"), spot_row$hazards)
+        ),
+        if (admitted) t$div(
+          class = "gear",
+          t$section(
+            t$h2("Deska i stateczniki"),
+            t$dl(
+              field("Typ deski", gear$board_type),
+              field("Litraż", number(gear$volume_l, " L")),
+              field("Stateczniki", gear$fin_setup)
+            ),
+            t$p(class = "sub", sprintf("%s energia fali (H² × T = %s).",
+                                       spot_row$wave_energy_cat, number(spot_row$wave_energy)))
+          ),
+          t$section(
+            t$h2("Pianka i akcesoria"),
+            t$dl(
+              field("Pianka", gear$wetsuit),
+              field("Akcesoria", gear$accessories),
+              field("Wosk", gear$wax)
+            ),
+            t$p(class = "sub", paste0("Piankę dobrano do temperatury odczuwalnej ",
+                                      number(spot_row$effective_temp, "°C"), "."))
+          )
+        ),
+        t$section(
+          class = "profile",
+          t$h2("Twój profil"),
+          t$p(paste(profile$level, number(profile$weight_kg, " kg", 0),
+                    paste(tolower(profile$cold_sensitivity), "wrażliwość na zimno"), sep = " · ")),
+          t$p(class = "sub",
+              if (seasonal) "Statystyki opisują typowe warunki w wybranym miesiącu. ",
+              "Przed wejściem do wody sprawdź aktualną prognozę i lokalne ostrzeżenia.")
+        ),
+        t$footer(
+          t$span(if (period$offline) "Open-Meteo · kopia offline" else source_label),
+          t$span(paste("Kartę zapisano", exported, "czasu polskiego"))
+        )
+      )
     )
-  } else {
-    sprintf(
-      "<div class='score-pill score-warn'><div class='score-val'>&mdash;</div><div class='score-sub'>Spot odrzucony</div></div>"
-    )
-  }
-
-  reject_banner <- if (!isTRUE(spot_row$is_safe)) {
-    sprintf(
-      "<div class='danger-box'><strong>Spot niebezpieczny dla Twojego profilu:</strong> %s</div>",
-      esc(spot_row$reject_reason)
-    )
-  } else {
-    ""
-  }
-
-  wind_cls <- switch(
-    as.character(spot_row$wind_relation),
-    "Od lądu (offshore)" = "kpi-good",
-    "Boczny (cross-shore)" = "kpi-mid",
-    "kpi-bad"
-  )
-
-  html_doc <- paste0(
-    "<!DOCTYPE html>\n<html lang='pl'>\n<head>\n<meta charset='UTF-8'>\n",
-    "<meta name='viewport' content='width=device-width, initial-scale=1.0'>\n",
-    "<title>Karta Sesji SWELL-GEAR – ", esc(spot_row$name), "</title>\n",
-    "<style>\n",
-    ":root{--deep:#0F4C5C;--deep-d:#072430;--lagoon:#146373;--accent:#2A9D8F;--coral:#E76F51;--bg:#F5F2EA;--subtle:#F0ECE1;--border:#DCE6E9;--text:#0B3948;--muted:#52707A;}\n",
-    "*{box-sizing:border-box;}\n",
-    "body{font-family:'Plus Jakarta Sans','Segoe UI',system-ui,Arial,sans-serif;background:var(--bg);color:var(--text);margin:0;padding:24px;-webkit-print-color-adjust:exact;print-color-adjust:exact;}\n",
-    ".sheet{max-width:880px;margin:0 auto;background:#fff;border-radius:16px;border:1px solid var(--border);overflow:hidden;box-shadow:0 8px 26px rgba(11,57,72,0.09);}\n",
-    ".hdr{background:linear-gradient(115deg,var(--deep-d) 0%,var(--deep) 55%,var(--lagoon) 100%);color:#fff;padding:22px 26px;border-bottom:3px solid var(--accent);display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;}\n",
-    ".hdr-kicker{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;color:#a7e3dc;margin-bottom:4px;}\n",
-    ".hdr h1{margin:0 0 6px 0;font-size:22px;line-height:1.2;}\n",
-    ".hdr .sub{font-size:13px;color:#d9eef2;}\n",
-    ".score-pill{min-width:128px;text-align:center;padding:10px 14px;border-radius:12px;color:#fff;box-shadow:0 4px 12px rgba(0,0,0,0.18);}\n",
-    ".score-ok{background:linear-gradient(135deg,#15803d,#2a9d8f);}\n",
-    ".score-warn{background:linear-gradient(135deg,#b91c1c,#dc2626);}\n",
-    ".score-val{font-family:'JetBrains Mono',Consolas,monospace;font-size:24px;font-weight:700;line-height:1.1;}\n",
-    ".score-sub{font-size:11px;font-weight:600;opacity:0.92;margin-top:2px;}\n",
-    ".content{padding:22px 26px;display:flex;flex-direction:column;gap:16px;}\n",
-    ".danger-box{background:linear-gradient(135deg,#fef2f2,#fee2e2);border:1px solid #fca5a5;border-left:4px solid #dc2626;color:#7f1d1d;padding:11px 14px;border-radius:8px;font-size:13.5px;}\n",
-    ".kpi-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;}\n",
-    ".kpi{background:#f7fafb;border:1px solid var(--border);border-top:3px solid var(--accent);border-radius:10px;padding:10px 12px;}\n",
-    ".kpi-good{border-top-color:#16a34a;background:#f0fdf4;}\n",
-    ".kpi-mid{border-top-color:#d97706;background:#fffbeb;}\n",
-    ".kpi-bad{border-top-color:#dc2626;background:#fef2f2;}\n",
-    ".kpi-lbl{font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:var(--muted);}\n",
-    ".kpi-val{font-family:'JetBrains Mono',Consolas,monospace;font-size:18px;font-weight:700;color:var(--deep);margin:3px 0 2px 0;}\n",
-    ".kpi-sub{font-size:11.5px;color:var(--muted);line-height:1.3;}\n",
-    ".grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;}\n",
-    "@media(max-width:700px){.kpi-grid{grid-template-columns:1fr 1fr;}.grid{grid-template-columns:1fr;}}\n",
-    ".box{background:#ffffff;border:1px solid var(--border);border-radius:10px;padding:14px 16px;}\n",
-    ".box h2{margin:0 0 10px 0;font-size:12.5px;text-transform:uppercase;letter-spacing:0.06em;color:var(--deep);border-bottom:1px solid rgba(15,76,92,0.1);padding-bottom:6px;}\n",
-    "table{width:100%;border-collapse:collapse;font-size:13px;}\n",
-    "td{padding:6px 0;border-bottom:1px dashed rgba(15,76,92,0.12);vertical-align:top;}\n",
-    "td:first-child{color:var(--muted);width:44%;}\n",
-    "td:last-child{font-weight:600;text-align:right;color:var(--text);}\n",
-    "tr:last-child td{border-bottom:none;}\n",
-    ".chips{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0;}\n",
-    ".chip{background:#eef5f7;border:1px solid rgba(15,76,92,0.12);border-radius:999px;padding:3px 10px;font-size:12px;font-weight:600;color:var(--deep);}\n",
-    ".warn{background:#fff7ed;border-left:4px solid #d97706;padding:10px 13px;border-radius:0 8px 8px 0;font-size:13px;color:#78350f;margin-top:10px;}\n",
-    ".desc{font-size:13.2px;line-height:1.5;margin:6px 0;}\n",
-    ".note{font-size:12px;color:var(--muted);font-style:italic;margin-top:8px;}\n",
-    ".ftr{background:#f8fbfc;border-top:1px solid var(--border);padding:10px 26px;font-size:11.5px;color:var(--muted);display:flex;justify-content:space-between;}\n",
-    "@media print{body{background:#fff;padding:0;}.sheet{box-shadow:none;border:none;}}\n",
-    "</style>\n</head>\n<body>\n<div class='sheet'>\n",
-    "<div class='hdr'>\n<div>",
-    "<div class='hdr-kicker'>SWELL-GEAR &bull; Karta Planowanej Sesji Surfingowej</div>\n",
-    "<h1>", esc(spot_row$name), " (", esc(spot_row$country), ")</h1>\n",
-    "<div class='sub'>", esc(mode_str), "</div>\n",
-    "</div>\n", badge_html, "\n</div>\n",
-    "<div class='content'>\n",
-    reject_banner, "\n",
-    "<div class='kpi-grid'>\n",
-    "<div class='kpi'><div class='kpi-lbl'>Fala i okres</div><div class='kpi-val'>", sprintf("%.2f m", spot_row$wave_height), "</div><div class='kpi-sub'>", sprintf("%.1f s &bull; %s &bull; E=%.1f", spot_row$wave_period, deg_to_compass(spot_row$wave_dir), spot_row$wave_energy), "</div></div>\n",
-    "<div class='kpi ", wind_cls, "'><div class='kpi-lbl'>Wiatr</div><div class='kpi-val'>", sprintf("%.0f km/h", spot_row$wind_speed), "</div><div class='kpi-sub'>", sprintf("z %s &bull; %s", deg_to_compass(spot_row$wind_dir), esc(spot_row$wind_relation)), "</div></div>\n",
-    "<div class='kpi'><div class='kpi-lbl'>Temperatura wody</div><div class='kpi-val'>", sprintf("%.1f &deg;C", spot_row$water_temp), "</div><div class='kpi-sub'>", sprintf("pow. %.1f&deg;C &bull; odczuw. %.1f&deg;C", spot_row$air_temp, spot_row$effective_temp), "</div></div>\n",
-    "<div class='kpi'><div class='kpi-lbl'>Tłok i poziom</div><div class='kpi-val'>", sprintf("%d / 10", spot_row$crowd_level), "</div><div class='kpi-sub'>", esc(spot_row$min_level), "</div></div>\n",
-    "</div>\n",
-    "<div class='grid'>\n",
-    "<div class='box'><h2>Deska i stateczniki</h2><table>",
-    "<tr><td>Typ deski</td><td>", esc(gear$board_type), "</td></tr>",
-    "<tr><td>Optymalny litraż</td><td>", sprintf("%.1f L", gear$volume_l), "</td></tr>",
-    "<tr><td>Układ stateczników</td><td>", esc(gear$fin_setup), "</td></tr>",
-    "</table><div class='note'>", esc(gear$board_reason), "</div></div>\n",
-    "<div class='box'><h2>Pianka, akcesoria i wosk</h2><table>",
-    "<tr><td>Pianka neoprenowa</td><td>", esc(gear$wetsuit), "</td></tr>",
-    "<tr><td>Akcesoria termiczne</td><td>", esc(gear$accessories), "</td></tr>",
-    "<tr><td>Wosk surfingowy</td><td>", esc(gear$wax), "</td></tr>",
-    "</table><div class='note'>", esc(gear$thermal_reason), "</div></div>\n",
-    "</div>\n",
-    "<div class='box'><h2>Przewodnik po spocie i profil surfera</h2>",
-    "<p class='desc'><strong>Charakterystyka fali:</strong> ", esc(spot_row$wave_description), "</p>",
-    "<div class='chips'>",
-    "<span class='chip'>Region: ", esc(spot_row$region), "</span>",
-    "<span class='chip'>Dno: ", esc(spot_row$bottom_type), "</span>",
-    "<span class='chip'>Optymalny pływ: ", esc(spot_row$optimal_tide), "</span>",
-    "<span class='chip'>Profil: ", sprintf("%.0f kg", profile$weight_kg), " &bull; ", esc(profile$level), " &bull; zimno: ", esc(profile$cold_sensitivity), "</span>",
-    "</div>",
-    "<div class='warn'><strong>Lokalne zagrożenia:</strong> ", esc(spot_row$hazards), "</div>",
-    "</div>\n</div>\n",
-    "<div class='ftr'><span>Wygenerowano w aplikacji SWELL-GEAR (R Shiny)</span><span>",
-    format(Sys.time(), "%Y-%m-%d %H:%M"), "</span></div>\n",
-    "</div>\n</body>\n</html>\n"
   )
 
   out_con <- file(file_path, open = "wb")
   on.exit(close(out_con), add = TRUE)
-  writeBin(charToRaw(enc2utf8(html_doc)), out_con)
+  # W przeciwieństwie do as.character() doRenderTags zachowuje osadzony <head>.
+  html <- paste0("<!DOCTYPE html>\n", htmltools::doRenderTags(page), "\n")
+  writeBin(charToRaw(enc2utf8(html)), out_con)
   invisible(file_path)
 }

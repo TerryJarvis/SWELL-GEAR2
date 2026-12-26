@@ -1,0 +1,178 @@
+/* Mapa wybrzeży. Kolory dotyczą tylko widżetu mapy. */
+#spot_map {
+  --map-ocean: #c3e3ed;
+  --map-land: #f7f6ec;
+  --map-border: #b7c8c3;
+  --map-label: #6d807d;
+  --map-water-label: #48798c;
+  --map-panel: #fff;
+  --map-text: #102f41;
+  --map-muted: #566d79;
+  --map-divider: #dce5e9;
+  --map-hover: #e9f4f3;
+  --map-shadow: 0 2px 6px #14374722, 0 0 0 1px #14374711;
+  font: 500 13px/1.45 Manrope, "Segoe UI", sans-serif;
+  color: var(--map-text);
+  background: var(--map-ocean);
+}
+[data-theme="dark"] #spot_map {
+  --map-ocean: #173c52;
+  --map-land: #274c51;
+  --map-border: #3a6268;
+  --map-label: #acbfbc;
+  --map-water-label: #93c9dc;
+  --map-panel: #142d3c;
+  --map-text: #f5fafb;
+  --map-muted: #b7cdd3;
+  --map-divider: #345364;
+  --map-hover: #1e4350;
+}
+
+#spot_map .sg-land {
+  fill: var(--map-land);
+  fill-opacity: 1;
+  stroke: var(--map-border);
+  stroke-width: 1;
+  stroke-opacity: 1;
+}
+.sg-map-label {
+  pointer-events: none;
+  color: var(--map-label);
+  text-align: center;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.075em;
+  text-transform: uppercase;
+}
+.sg-map-label.sea { color: var(--map-water-label); font-style: italic; letter-spacing: .17em; }
+.sg-map-label.town { text-transform: none; letter-spacing: normal; font-size: 12px; }
+.sg-spot-name { pointer-events: none; text-align: center; }
+.sg-spot-name span {
+  display: inline-block;
+  padding: 2px 7px;
+  background: #102f41;
+  color: #fff;
+  border-radius: 6px;
+  white-space: nowrap;
+  font-size: 11px;
+  font-weight: 700;
+}
+#spot_map .high { --pin: #017c71; }
+#spot_map .mid { --pin: #99540e; }
+#spot_map .low { --pin: #a03d32; }
+#spot_map .closed { --pin: #617283; }
+
+.sg-marker { display: grid; place-items: center; }
+.sg-pin {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 41px;
+  height: 41px;
+  color: white;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: -.03em;
+  background: var(--pin);
+  border-radius: 100%;
+  border: 2px solid #fff;
+  box-shadow: 0 2px 6px #102f4155;
+}
+.sg-pin.closed { font-size: 20px; }
+.sg-pin.active {
+  width: 45px;
+  height: 45px;
+  box-shadow: 0 0 0 3px #102f41, 0 0 0 8px #007f7930, 0 3px 8px #102f4166;
+}
+[data-theme="dark"] .sg-pin.active { box-shadow: 0 0 0 3px #102f41, 0 0 0 6px #73e5d6; }
+.sg-pin-count {
+  position: absolute;
+  top: -8px;
+  right: -9px;
+  padding: 2px 4px;
+  min-width: 20px;
+  border-radius: 12px;
+  font-size: 10px;
+  font-weight: 800;
+  color: #102f41;
+  background: white;
+  box-shadow: var(--map-shadow);
+}
+.sg-marker:hover .sg-pin, .sg-marker:focus-visible .sg-pin { outline: 3px solid #102f41; outline-offset: 1px; }
+#spot_map .leaflet-control-zoom,
+#spot_map .leaflet-control-layers,
+#spot_map .leaflet-tooltip,
+#spot_map .sg-map-home,
+#spot_map .sg-map-directions,
+#spot_map .sg-map-warning {
+  color: var(--map-text);
+  background: var(--map-panel);
+  border: 0;
+  box-shadow: var(--map-shadow);
+  border-radius: 10px;
+}
+#spot_map .leaflet-control-zoom { overflow: hidden; }
+#spot_map .leaflet-control-zoom a,
+#spot_map .leaflet-control-layers-toggle,
+#spot_map .sg-map-home { width: 36px; height: 36px; display: grid; place-items: center; }
+#spot_map .leaflet-control-zoom a { background: transparent; color: inherit; border-color: var(--map-divider); }
+#spot_map .leaflet-control-layers-expanded .leaflet-control-layers-toggle { display: none; }
+#spot_map .leaflet-control-layers label { margin: 0; padding: 4px; cursor: pointer; }
+#spot_map .leaflet-control-layers-selector { accent-color: #007f79; }
+#spot_map .sg-map-home { cursor: pointer; }
+#spot_map .sg-map-home:hover, #spot_map .leaflet-control-zoom a:hover { background: var(--map-hover); }
+#spot_map .leaflet-tooltip { width: max-content; max-width: 182px; white-space: normal; font: inherit; padding: 8px 11px; }
+#spot_map .leaflet-tooltip-top::before { border-top-color: var(--map-panel); }
+#spot_map .leaflet-tooltip-bottom::before { border-bottom-color: var(--map-panel); }
+#spot_map .leaflet-control-attribution { background: var(--map-panel); color: var(--map-muted); font-size: 10px; }
+#spot_map .leaflet-control-attribution a { color: inherit; }
+
+.sg-map-directions summary { cursor: pointer; padding: 9px 12px; font-size: 12px; font-weight: 800; list-style: none; }
+.sg-map-directions summary::before { content: "↗"; display: inline-block; margin-right: 7px; }
+.sg-map-directions[open] summary::before { content: "▾"; }
+.sg-map-bearings { width: 216px; padding: 0 12px 10px; }
+.sg-map-bearings strong { display: block; margin-bottom: 5px; }
+.sg-bearing { display: flex; align-items: center; gap: 6px; font-size: 12px; }
+.sg-bearing b { font-size: 17px; margin-left: auto; line-height: 24px; }
+.sg-bearing span { width: 66px; text-align: right; color: var(--map-muted); }
+.sg-map-warning:empty { display: none; }
+.sg-map-warning { padding: 8px; max-width: 180px; }
+#spot_map .leaflet-popup-content-wrapper,
+#spot_map .leaflet-popup-tip { background: var(--map-panel); color: var(--map-text); }
+#spot_map .leaflet-popup-close-button { color: var(--map-text); width: 30px; height: 30px; }
+#spot_map .leaflet-popup-content { margin: 8px; line-height: inherit; }
+#spot_map:has(.sg-map-picker) .leaflet-top,
+#spot_map:has(.sg-map-picker) .sg-map-directions { visibility: hidden; }
+#spot_map .leaflet-popup-scrolled { border: none; overscroll-behavior: contain; }
+.sg-picker-header { display: flex; padding: 0 25px 6px 8px; justify-content: space-between; align-items: center; }
+.sg-pick-zoom {
+  background: transparent;
+  color: var(--map-text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  font: inherit;
+  border: none;
+  cursor: pointer;
+  padding: 5px;
+}
+.sg-pick {
+  color: var(--map-text);
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border: 0;
+  border-top: 1px solid var(--map-divider);
+  background: transparent;
+  text-align: left;
+  padding: 7px 8px;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.sg-pick:hover, .sg-pick[aria-pressed=true] { background: var(--map-hover); }
+.sg-pick small { display: block; color: var(--map-muted); margin-top: 2px; font-size: 11px; font-weight: 500; }
+.sg-pick b { padding: 4px 6px; min-width: 42px; text-align: center; border-radius: 7px; color: white; background: var(--pin); }
+#spot_map :focus-visible { outline: 3px solid #2377ce; outline-offset: -3px; }
+#spot_map .sg-marker:focus-visible { outline-offset: 5px; border-radius: 50%; }
