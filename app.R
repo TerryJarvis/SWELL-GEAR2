@@ -37,57 +37,74 @@ label_with_tip <- function(text, tip) {
   )
 }
 
-# Spójna paleta kolorów i typografia aplikacji (morski styl bslib – Krok UI.1)
+# Spójna paleta kolorów i typografia aplikacji (motyw Piaskowy / Ciemny Ocean)
 swell_theme <- bs_theme(
   version = 5,
-  bg = "#ffffff",
-  fg = "#1e293b",
-  primary = "#0f4c5c",
-  secondary = "#1f6e7a",
-  success = "#2a9d8f",
-  info = "#0284c7",
-  warning = "#d97706",
-  danger = "#dc2626",
+  bg = "#FFFFFF",
+  fg = "#0B3948",
+  primary = "#0F4C5C",
+  secondary = "#2A9D8F",
+  success = "#16A34A",
+  info = "#0284C7",
+  warning = "#D97706",
+  danger = "#E76F51",
   base_font = font_collection(
     font_google("Plus Jakarta Sans", wght = c(400, 500, 600, 700), local = FALSE),
     "Segoe UI", "system-ui", "-apple-system", "sans-serif"
   ),
   heading_font = font_collection(
-    font_google("Plus Jakarta Sans", wght = c(600, 700), local = FALSE),
-    "Segoe UI", "system-ui", "-apple-system", "sans-serif"
+    font_google("Space Grotesk", wght = c(600, 700), local = FALSE),
+    "Plus Jakarta Sans", "Segoe UI", "sans-serif"
   ),
   code_font = font_collection(
-    font_google("JetBrains Mono", wght = c(400, 500, 600), local = FALSE),
+    font_google("JetBrains Mono", wght = c(400, 500, 600, 700), local = FALSE),
     "Consolas", "Monaco", "monospace"
   ),
-  "body-bg" = "#edf3f6",
-  "card-bg" = "#ffffff",
-  "card-border-color" = "rgba(15, 76, 92, 0.11)",
-  "card-border-radius" = "0.85rem",
-  "card-cap-bg" = "#f8fbfc",
+  "body-bg" = "#F5F2EA",
+  "card-bg" = "#FFFFFF",
+  "card-border-color" = "#DCE6E9",
+  "card-border-radius" = "1rem",
   "border-radius" = "0.65rem"
 )
 
-ui <- page_sidebar(
+ui <- page_navbar(
+  id = "main_tabs",
   title = div(
-    class = "d-flex align-items-center flex-wrap",
-    span(class = "sg-brand-title", "SWELL-GEAR"),
-    span(
-      class = "sg-brand-subtitle d-none d-md-inline",
-      "System Wspomagania Wyboru Spotu i Sprzętu Surfingowego"
+    class = "sg-brand-wrap",
+    div(
+      class = "sg-logo-box",
+      htmltools::HTML(
+        "<svg width='22' height='22' viewBox='0 0 24 24' fill='none' stroke='#FFFFFF' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'>
+          <path d='M2 15.5c2.6-2.5 5.2-2.5 7.8 0s5.2 2.5 7.8 0 3.2-2.2 4.4-.5'/>
+          <path d='M2 10.5c3.2-4.2 6.8-5.2 10.3-3.1 1.9 1.1 2.2 3.3.7 4.3-1.2.8-2.6.1-2.8-1.1'/>
+          <path d='M2 19.8c2.6-2 5.2-2 7.8 0s5.2 2 7.8 0 3.2-1.8 4.4-.4' opacity='0.6'/>
+        </svg>"
+      )
+    ),
+    div(
+      div(
+        class = "d-flex align-items-center",
+        span(class = "sg-brand-title", "SWELL-GEAR"),
+        span(class = "sg-version-pill d-none d-sm-inline-block", "v1.4")
+      ),
+      div(
+        class = "sg-brand-subtitle d-none d-xl-block",
+        "System wspomagania wyboru spotu i sprzętu surfingowego"
+      )
     )
   ),
   theme = swell_theme,
-  fillable = TRUE,
+  fillable = FALSE,
+  navbar_options = navbar_options(collapsible = TRUE),
 
-  # Dołączenie stylów z www/custom.css
-  tags$head(
-    tags$link(rel = "stylesheet", type = "text/css", href = "custom.css")
+  header = tags$head(
+    tags$link(rel = "stylesheet", type = "text/css", href = "custom.css"),
+    tags$script(src = "ui_extras.js")
   ),
 
-  # Panel boczny: 3 zwarte sekcje (Profil, Tryb i okres, Wagi TOPSIS) – Krok UI.2
+  # Lewy panel boczny: 3 karty akordeonu + przycisk odświeżania
   sidebar = sidebar(
-    width = 325,
+    width = 308,
     open = "desktop",
     class = "sg-sidebar",
 
@@ -98,13 +115,13 @@ ui <- page_sidebar(
       class = "sg-sidebar-accordion",
 
       bslib::accordion_panel(
-        title = "1. Profil surfera",
+        title = "Profil surfera",
         value = "sec_profile",
-        icon = shiny::icon("user-gear"),
+        icon = shiny::icon("user"),
         sliderInput(
           inputId = "surfer_weight",
           label = label_with_tip(
-            "Waga ciała (kg):",
+            "Waga ciała (kg)",
             "Służy do obliczenia docelowego litrażu deski (L) na bazie współczynnika wyporności L/kg."
           ),
           min = 40,
@@ -112,274 +129,314 @@ ui <- page_sidebar(
           value = 75,
           step = 1
         ),
-        selectInput(
-          inputId = "surfer_level",
-          label = label_with_tip(
-            "Poziom zaawansowania:",
-            "Wpływa na filtr bezpieczeństwa (odrzuca m.in. płytkie rafy i zbyt duże fale dla początkujących) oraz dobór deski."
-          ),
-          choices = c("Początkujący", "Średniozaawansowany", "Zaawansowany"),
-          selected = "Średniozaawansowany"
+        div(
+          class = "sg-segmented sg-seg-navy",
+          radioButtons(
+            inputId = "surfer_level",
+            label = label_with_tip(
+              "Poziom zaawansowania",
+              "Wpływa na filtr bezpieczeństwa (odrzuca m.in. płytkie rafy i zbyt duże fale dla początkujących) oraz dobór deski."
+            ),
+            choices = c(
+              "Początk." = "Początkujący",
+              "Średnioz." = "Średniozaawansowany",
+              "Zaawans." = "Zaawansowany"
+            ),
+            selected = "Średniozaawansowany",
+            inline = TRUE
+          )
         ),
         selectInput(
           inputId = "cold_sensitivity",
           label = label_with_tip(
-            "Wrażliwość na zimno:",
+            "Wrażliwość na zimno",
             "Koryguje temperaturę odczuwalną przy doborze grubości pianki, butów i rękawic."
           ),
-          choices = c("Niska", "Standardowa", "Wysoka"),
+          choices = c(
+            "Niska (+1.5°C komfortu)" = "Niska",
+            "Standardowa (normalna)" = "Standardowa",
+            "Wysoka (korekta -2.0°C)" = "Wysoka"
+          ),
           selected = "Standardowa"
         )
       ),
 
       bslib::accordion_panel(
-        title = "2. Tryb i okres",
+        title = "Tryb i okres",
         value = "sec_mode",
         icon = shiny::icon("calendar-days"),
-        radioButtons(
-          inputId = "data_mode",
-          label = NULL,
-          choices = c(
-            "Prognoza 1–14 dni" = "forecast",
-            "Planer Sezonowy (1–12)" = "seasonal"
-          ),
-          selected = "forecast"
+        div(
+          class = "sg-segmented sg-seg-teal",
+          radioButtons(
+            inputId = "data_mode",
+            label = NULL,
+            choices = c(
+              "Prognoza 1–14d" = "forecast",
+              "Planer 1–12m" = "seasonal"
+            ),
+            selected = "forecast",
+            inline = TRUE
+          )
         ),
         conditionalPanel(
           condition = "input.data_mode == 'forecast'",
           sliderInput(
             inputId = "forecast_day",
-            label = "Dzień prognozy (1–14):",
+            label = "Wybrany dzień (1–14)",
             min = 1,
             max = 14,
             value = 1,
             step = 1
+          ),
+          div(
+            class = "sg-day-hint",
+            span("D1–7: Marine"),
+            span(class = "sg-est-hint", "D8–14: Estymacja")
           )
         ),
         conditionalPanel(
           condition = "input.data_mode == 'seasonal'",
           selectInput(
             inputId = "seasonal_month",
-            label = "Miesiąc wyjazdu:",
+            label = "Miesiąc (mediana 5 lat)",
             choices = month_choices,
             selected = as.integer(format(Sys.Date(), "%m"))
           )
         ),
         selectInput(
           inputId = "region_filter",
-          label = "Region:",
-          choices = c("Wszystkie" = "Wszystkie", "Polska" = "Polska", "Europa" = "Europa"),
+          label = "Region spotów",
+          choices = c(
+            "Wszystkie (Polska + Europa)" = "Wszystkie",
+            "Polska — Bałtyk" = "Polska",
+            "Europa — Atlantyk" = "Europa"
+          ),
           selected = "Wszystkie"
-        ),
-        div(
-          class = "sg-sidebar-status-wrap",
-          uiOutput("data_status_banner"),
-          actionButton(
-            inputId = "refresh_forecast",
-            label = "Odśwież prognozę",
-            icon = icon("rotate"),
-            class = "btn-outline-primary btn-sm w-100 mt-1"
-          )
         )
       ),
 
       bslib::accordion_panel(
-        title = "3. Wagi kryteriów TOPSIS",
+        title = "Wagi TOPSIS (1–10)",
         value = "sec_weights",
-        icon = shiny::icon("sliders"),
+        icon = shiny::icon("scale-balanced"),
         sliderInput(
           "w_wave",
-          label_with_tip("Energia fali (1–10):", "Waga dopasowania wysokości i okresu fali do Twojego poziomu."),
+          label_with_tip("Energia fali (H²·T)", "Waga dopasowania wysokości i okresu fali do Twojego poziomu."),
           min = 1, max = 10, value = 8, step = 1
         ),
         sliderInput(
           "w_wind",
-          label_with_tip("Wiatr od lądu (1–10):", "Premiuje wiatr wiejący z lądu w stronę morza, który wygładza i porządkuje fale."),
+          label_with_tip("Wiatr od lądu (offshore)", "Premiuje wiatr wiejący z lądu w stronę morza, który wygładza i porządkuje fale."),
           min = 1, max = 10, value = 8, step = 1
         ),
         sliderInput(
           "w_crowd",
-          label_with_tip("Mały tłok (1–10):", "Premiuje mniej zatłoczone spoty według skali obłożenia (1–10)."),
+          label_with_tip("Mały tłok", "Premiuje mniej zatłoczone spoty według skali obłożenia (1–10)."),
           min = 1, max = 10, value = 5, step = 1
         ),
         sliderInput(
           "w_temp",
-          label_with_tip("Komfort termiczny (1–10):", "Premiuje cieplejszą wodę i wyższą temperaturę odczuwalną powietrza."),
+          label_with_tip("Komfort termiczny", "Premiuje cieplejszą wodę i wyższą temperaturę odczuwalną powietrza."),
           min = 1, max = 10, value = 6, step = 1
         )
       )
+    ),
+
+    actionButton(
+      inputId = "refresh_forecast",
+      label = "Odśwież prognozę",
+      icon = icon("rotate"),
+      class = "btn-seafoam btn-sm w-100 mt-2 py-2"
     )
   ),
 
-  # Główny obszar roboczy z zakładkami docelowymi
-  navset_card_underline(
-    id = "main_tabs",
-    title = "Panel decyzyjny",
+  nav_spacer(),
 
-    nav_panel(
-      title = "Mapa i Ranking",
-      value = "tab_map_ranking",
-      layout_columns(
-        col_widths = c(7, 5),
-        card(
-          full_screen = TRUE,
-          class = "sg-map-card",
-          card_header(
-            class = "sg-card-head",
-            shiny::icon("map-location-dot"),
-            "Interaktywna mapa spotów (Polska / Europa)"
-          ),
-          card_body(
-            padding = 0,
-            class = "sg-map-body",
-            leafletOutput("spot_map", height = "460px")
+  # Zakładki nawigacji bezpośrednio w górnym pasku (Hero Navbar)
+  nav_panel(
+    title = "Mapa i Ranking",
+    value = "tab_map_ranking",
+    icon = shiny::icon("map"),
+    # GÓRA: Czysta biała wizytówka spotu bezpośrednio na piaskowym tle
+    card(
+      class = "sg-hero-card mb-3",
+      card_body(
+        class = "sg-hero-card-body",
+        uiOutput("spot_card")
+      )
+    ),
+    # DÓŁ 50/50: Interaktywna mapa spotów + Tabela rankingowa DT z eksportem
+    layout_columns(
+      col_widths = c(6, 6),
+      card(
+        full_screen = TRUE,
+        class = "sg-map-card",
+        card_header(
+          class = "sg-split-head",
+          div(
+            div(class = "sg-split-title", span(class = "sg-dot sg-dot-teal"), "Interaktywna mapa spotów"),
+            div(class = "sg-split-sub", "Kliknij marker, aby zsynchronizować tabelę i kartę sprzętu")
           )
         ),
-        card(
-          class = "sg-spot-panel",
-          card_header(
-            class = "sg-card-head",
-            shiny::icon("clipboard-list"),
-            label_with_tip(
-              "Karta wybranego spotu i dobór sprzętu",
-              "Litraż deski, układ stateczników, pianka, akcesoria i wosk wyliczane automatycznie dla klikniętego spotu."
-            )
-          ),
-          card_body(
-            class = "sg-spot-body",
-            uiOutput("spot_card")
-          ),
-          card_footer(
-            class = "d-flex gap-2 flex-wrap",
-            downloadButton(
-              outputId = "download_html",
-              label = "Pobierz kartę HTML",
-              class = "btn-primary btn-sm flex-fill"
-            ),
-            downloadButton(
-              outputId = "download_csv",
-              label = "Pobierz raport CSV",
-              class = "btn-outline-primary btn-sm flex-fill"
-            )
-          )
+        card_body(
+          padding = 0,
+          class = "sg-map-body",
+          leafletOutput("spot_map", height = "450px")
         )
       ),
       card(
         class = "sg-table-card",
         card_header(
-          class = "sg-card-head",
-          shiny::icon("ranking-star"),
-          label_with_tip(
-            "Ranking spotów (metoda TOPSIS)",
-            "Wynik 0–100% pokazuje bliskość do wirtualnego spotu idealnego A+ przy Twoich wagach kryteriów."
+          class = "sg-split-head",
+          div(
+            div(
+              class = "sg-split-title",
+              span(class = "sg-dot sg-dot-navy"),
+              label_with_tip(
+                "Ranking spotów (TOPSIS)",
+                "Wynik 0–100% pokazuje bliskość do wirtualnego spotu idealnego A+ przy Twoich wagach kryteriów."
+              )
+            ),
+            div(class = "sg-split-sub", "Dwukierunkowa synchronizacja z mapą • kliknij kolumnę, aby sortować")
           )
         ),
         card_body(
           class = "sg-table-body",
           DT::DTOutput("ranking_table")
+        ),
+        card_footer(
+          class = "d-flex justify-content-between align-items-center flex-wrap gap-2",
+          span(class = "small text-muted", "Eksport karty wybranego spotu:"),
+          div(
+            class = "d-flex gap-2 flex-wrap",
+            downloadButton(
+              outputId = "download_html",
+              label = "Pobierz kartę HTML",
+              class = "btn-primary btn-sm"
+            ),
+            downloadButton(
+              outputId = "download_csv",
+              label = "Eksportuj CSV",
+              class = "btn-outline-secondary btn-sm"
+            )
+          )
         )
       )
-    ),
+    )
+  ),
 
-    nav_panel(
-      title = "Analiza 14 dni & Radar Top 3",
-      value = "tab_analysis",
-      layout_columns(
-        col_widths = c(7, 5),
-        card(
-          full_screen = TRUE,
-          card_header(
-            class = "d-flex justify-content-between align-items-center flex-wrap gap-2",
-            span("Prognoza 14-dniowa na tle średniej wieloletniej"),
-            div(
-              style = "min-width: 240px;",
-              selectInput(
-                inputId = "analysis_spot_id",
-                label = NULL,
-                choices = stats::setNames(spots_data$spot_id, paste0(spots_data$name, " (", spots_data$country, ")")),
-                width = "100%"
-              )
+  nav_panel(
+    title = "Analiza 14 dni & Radar",
+    value = "tab_analysis",
+    icon = shiny::icon("chart-line"),
+    layout_columns(
+      col_widths = c(8, 4),
+      card(
+        full_screen = TRUE,
+        card_header(
+          class = "d-flex justify-content-between align-items-center flex-wrap gap-2",
+          span("Prognoza 14-dniowa na tle średniej wieloletniej"),
+          div(
+            style = "min-width: 240px;",
+            selectInput(
+              inputId = "analysis_spot_id",
+              label = NULL,
+              choices = stats::setNames(spots_data$spot_id, paste0(spots_data$name, " (", spots_data$country, ")")),
+              width = "100%"
             )
-          ),
-          card_body(
-            plotlyOutput("forecast_14d_plot", height = "520px")
           )
         ),
-        card(
-          full_screen = TRUE,
-          card_header("Porównanie Top 3 spotów"),
-          card_body(
-            plotlyOutput("top3_radar_plot", height = "520px")
-          )
+        card_body(
+          plotlyOutput("forecast_14d_plot", height = "520px")
+        )
+      ),
+      card(
+        full_screen = TRUE,
+        card_header("Porównanie Top 3 spotów"),
+        card_body(
+          plotlyOutput("top3_radar_plot", height = "520px")
         )
       )
-    ),
+    )
+  ),
 
-    nav_panel(
-      title = "Metodyka i Słowniczek",
-      value = "tab_methodology",
-      layout_columns(
-        col_widths = c(6, 6),
+  nav_panel(
+    title = "Metodyka i Słownik",
+    value = "tab_methodology",
+    icon = shiny::icon("book-open"),
+    layout_columns(
+      col_widths = c(6, 6),
+      div(
+        class = "d-flex flex-column gap-3",
+        card(
+          card_header(
+            class = "sg-card-head justify-content-between flex-wrap",
+            div(class = "sg-card-head", shiny::icon("compass"), "Interaktywny symulator kąta wiatru"),
+            span(id = "sgDemoWindBadge", class = "sg-status-pill sg-pill-ok", "Offshore (od lądu)")
+          ),
+          card_body(
+            class = "sg-meth-body",
+            tags$p(class = "small text-muted mb-2", "Przesuń suwak, aby zobaczyć klasyfikację wiatru względem plaży otwartej na Zachód (azymut 270°):"),
+            div(
+              class = "sg-wind-sim-wrap",
+              htmltools::HTML("<svg id='sgDemoWindSvg' viewBox='0 0 180 180' style='width:154px;height:154px;flex-shrink:0;'></svg>"),
+              div(
+                class = "sg-wind-sim-controls",
+                div(
+                  class = "d-flex justify-content-between small fw-semibold",
+                  span("Kierunek wiatru (skąd wieje):"),
+                  span(id = "sgDemoWindDeg", class = "sg-mono", style = "color:var(--accent-seafoam);", "90° (E)")
+                ),
+                tags$input(id = "sgDemoWindSlider", type = "range", min = "0", max = "359", value = "90", class = "form-range"),
+                div(id = "sgDemoWindDesc", class = "sg-wind-sim-desc")
+              )
+            )
+          )
+        ),
         card(
           card_header(class = "sg-card-head", shiny::icon("book-open"), "Słowniczek pojęć surfingowych"),
           card_body(
             class = "sg-meth-body",
             div(
-              class = "sg-glossary-item",
-              div(class = "sg-glossary-term", "Rozkołys (Swell) i okres fali (T)"),
+              class = "sg-glossary-grid",
               div(
-                class = "sg-glossary-desc",
-                "Fale wygenerowane daleko na otwartym akwenie, docierające do brzegu w równych seriach. ",
-                "Dłuższy okres (np. 10–15 s na oceanie vs 5–6 s na Bałtyku) oznacza większą energię i czystszą ścianę fali."
-              )
-            ),
-            div(
-              class = "sg-glossary-item",
-              div(class = "sg-glossary-term", "Klasyfikacja wiatru względem linii brzegowej"),
+                class = "sg-glossary-tile",
+                span(class = "sg-glossary-badge", style = "background:rgba(2,132,199,0.15);color:#0284C7;", "Swell / Rozkołys"),
+                div("Długie, uporządkowane fale oceaniczne wygenerowane przez odległe niże — czystsze niż lokalna fala wiatrowa.")
+              ),
               div(
-                class = "sg-wind-badges",
-                span(class = "sg-wind-pill sg-pill-good", "Od lądu (offshore) ≤ 45° — najczystsza fala"),
-                span(class = "sg-wind-pill sg-pill-mid", "Boczny (cross-shore) 45°–135° — wzdłuż plaży"),
-                span(class = "sg-wind-pill sg-pill-bad", "Od morza (onshore) > 135° — wzburza falę")
-              )
-            ),
-            div(
-              class = "sg-glossary-item",
-              div(class = "sg-glossary-term", "Azymut ekspozycji plaży (0–359°)"),
+                class = "sg-glossary-tile",
+                span(class = "sg-glossary-badge", style = "background:rgba(42,157,143,0.15);color:#2A9D8F;", "Okres fali T [s]"),
+                div("Czas między grzbietami fal. Im dłuższy okres (10–16 s), tym większa moc rozkołysu (", tags$code("E = H²·T"), ").")
+              ),
               div(
-                class = "sg-glossary-desc",
-                "Kierunek geograficzny, w który „patrzy” plaża w stronę otwartej wody (np. 270° = zachód, 30° = północny wschód). ",
-                "Pozwala wyliczyć idealny kierunek offshore: ", tags$code("(beach_azimuth + 180) mod 360"), "."
-              )
-            ),
-            div(
-              class = "sg-glossary-item",
-              div(class = "sg-glossary-term", "Litraż deski (L), rodzaj dna i pływ"),
+                class = "sg-glossary-tile",
+                span(class = "sg-glossary-badge", style = "background:rgba(217,119,6,0.16);color:#D97706;", "Azymut plaży"),
+                div("Kierunek kompasowy (0°–359°), w który otwarta jest plaża (270° Portugalia, ~30° Półwysep Helski).")
+              ),
               div(
-                class = "sg-glossary-desc",
-                "Litraż określa wyporność i łatwość łapania fal. Dno piaszczyste jest najbezpieczniejsze do nauki; ",
-                "skały i rafa wymagają większego doświadczenia. Na oceanie wysokość pływu zmienia głębokość nad łachami, a na Bałtyku pływy są pomijalne."
+                class = "sg-glossary-tile",
+                span(class = "sg-glossary-badge", style = "background:rgba(231,111,81,0.16);color:#E76F51;", "Litraż deski [L]"),
+                div("Objętość deski (24–98 L) decydująca o wyporności, wyliczana z wagi ciała, poziomu i energii fali.")
               )
             )
           )
-        ),
+        )
+      ),
+      div(
+        class = "d-flex flex-column gap-3",
         card(
-          card_header(class = "sg-card-head", shiny::icon("calculator"), "Algorytm TOPSIS i fizyka fali (5 kroków)"),
+          card_header(class = "sg-card-head", shiny::icon("calculator"), "Silnik TOPSIS — 5 kroków obliczeniowych"),
           card_body(
             class = "sg-meth-body",
-            div(
-              class = "sg-formula-row",
-              span(class = "sg-formula-pill", "Energia fali: ", tags$code("E = H² × T")),
-              span(class = "sg-formula-pill", "Komfort: ", tags$code("0.70·Twody + 0.30·Todcz"))
-            ),
             div(
               class = "sg-step-list",
               div(
                 class = "sg-step-item",
                 span(class = "sg-step-num", "1"),
                 div(
-                  div(class = "sg-step-title", "Twardy filtr bezpieczeństwa"),
-                  div(class = "sg-step-desc", "Automatyczne odrzucenie spotów z rafą/skałami lub zbyt wysoką falą/energią dla wybranego poziomu surfera.")
+                  div(class = "sg-step-title", "Filtr bezpieczeństwa"),
+                  div(class = "sg-step-desc", "Odrzuca spoty z dnem rafowym/skalistym lub falą przekraczającą limit dla poziomu surfera.")
                 )
               ),
               div(
@@ -387,7 +444,7 @@ ui <- page_sidebar(
                 span(class = "sg-step-num", "2"),
                 div(
                   div(class = "sg-step-title", "Macierz 4 kryteriów"),
-                  div(class = "sg-step-desc", "Dopasowanie energii fali do poziomu, jakość kierunku wiatru, mały tłok (10 − tłok) oraz komfort termiczny.")
+                  div(class = "sg-step-desc", "Dopasowanie energii fali (", tags$code("E = H²·T"), "), wskaźnik offshore, mały tłok i komfort termiczny.")
                 )
               ),
               div(
@@ -395,106 +452,75 @@ ui <- page_sidebar(
                 span(class = "sg-step-num", "3"),
                 div(
                   div(class = "sg-step-title", "Normalizacja wektorowa"),
-                  div(class = "sg-step-desc", "Sprowadzenie kryteriów do wspólnej skali: ", tags$code("r_ij = x_ij / √(Σ x_ij²)"), ".")
+                  div(class = "sg-step-desc", "Sprowadzenie kryteriów do wspólnej skali: ", tags$code("r_ij = x_ij / √(Σx_ij²)"), ".")
                 )
               ),
               div(
                 class = "sg-step-item",
                 span(class = "sg-step-num", "4"),
                 div(
-                  div(class = "sg-step-title", "Ważenie i punkty odniesienia"),
-                  div(class = "sg-step-desc", "Przemnożenie przez wagi użytkownika (1–10) i wyznaczenie rozwiązania idealnego ", tags$code("A+"), " oraz anty-idealnego ", tags$code("A-"), ".")
+                  div(class = "sg-step-title", "Ważenie i punkty idealne"),
+                  div(class = "sg-step-desc", tags$code("v_ij = w_j · r_ij"), " oraz wyznaczenie wzorca ", tags$code("A+"), " (max) i antywzorca ", tags$code("A-"), " (min).")
                 )
               ),
               div(
                 class = "sg-step-item",
-                span(class = "sg-step-num", "5"),
+                span(class = "sg-step-num final", "5"),
                 div(
-                  div(class = "sg-step-title", "Odległości euklidesowe i wynik 0–100%"),
-                  div(class = "sg-step-desc", "Końcowy ranking: ", tags$code("C_i = D_i- / (D_i+ + D_i-) × 100%"), ".")
-                )
-              )
-            )
-          )
-        )
-      ),
-      layout_columns(
-        col_widths = c(6, 6),
-        card(
-          card_header(class = "sg-card-head", shiny::icon("water"), "Zasady doboru deski i stateczników"),
-          card_body(
-            class = "sg-meth-body",
-            tags$p(
-              class = "small text-muted mb-2",
-              "Bazowy litraż wyznaczany jest jako ", tags$code("waga [kg] × współczynnik poziomu"),
-              " (Początkujący: 0.90, Średniozaawansowany: 0.56, Zaawansowany: 0.39 L/kg) z korektą pod energię fali (zakres 24–98 L)."
-            ),
-            tags$table(
-              class = "table table-sm sg-ref-table mb-0",
-              tags$thead(
-                tags$tr(
-                  tags$th("Klasa deski"),
-                  tags$th("Kiedy rekomendowana"),
-                  tags$th("Stateczniki")
-                )
-              ),
-              tags$tbody(
-                tags$tr(
-                  tags$td(tags$strong("Długa deska"), br(), tags$span(class = "text-muted", "Longboard / Minimalibu")),
-                  tags$td("Początkujący lub bardzo małe fale (E < 3.0)"),
-                  tags$td("Single Fin / 2+1")
-                ),
-                tags$tr(
-                  tags$td(tags$strong("Szeroka deska"), br(), tags$span(class = "text-muted", "Fish / Groveler")),
-                  tags$td("Mniejsze i średnie fale (E < 8.5–9.0)"),
-                  tags$td("Twin / Quad")
-                ),
-                tags$tr(
-                  tags$td(tags$strong("Deska pośrednia"), br(), tags$span(class = "text-muted", "Mid-length / Funboard")),
-                  tags$td("Umiarkowany i mocny rozkołys (E < 13.5–18)"),
-                  tags$td("2+1 / Thruster")
-                ),
-                tags$tr(
-                  tags$td(tags$strong("Krótka wyczynowa"), br(), tags$span(class = "text-muted", "Shortboard")),
-                  tags$td("Mocne fale dla wyższych poziomów"),
-                  tags$td("Thruster / Quad")
+                  div(class = "sg-step-title", "Wynik końcowy (0–100%)"),
+                  div(class = "sg-step-desc", "Odległości euklidesowe i indeks ", tags$code("C_i = D- / (D+ + D-) × 100%"), ".")
                 )
               )
             )
           )
         ),
         card(
-          card_header(class = "sg-card-head", shiny::icon("shirt"), "Ochrona termiczna i źródła danych"),
+          card_header(class = "sg-card-head", shiny::icon("shirt"), "Progi doboru pianki, wosku i litrażu"),
           card_body(
             class = "sg-meth-body",
             tags$table(
               class = "table table-sm sg-ref-table mb-2",
               tags$thead(
                 tags$tr(
-                  tags$th("Temp. odczuwalna"),
-                  tags$th("Pianka"),
-                  tags$th("Akcesoria")
+                  tags$th("Temp. efektywna"),
+                  tags$th("Pianka i akcesoria"),
+                  tags$th("Wosk (z temp. wody)")
                 )
               ),
               tags$tbody(
-                tags$tr(tags$td("< 10.0°C"), tags$td("Zimowa 6/5 mm z kapturem"), tags$td("Buty 5–7 mm, rękawice, kaptur")),
-                tags$tr(tags$td("10.0 – 13.9°C"), tags$td("Pianka 5/4 mm"), tags$td("Buty 3–5 mm (opcj. rękawice)")),
-                tags$tr(tags$td("14.0 – 17.9°C"), tags$td("Pianka 4/3 mm"), tags$td("Opcj. cienkie buty 2–3 mm")),
-                tags$tr(tags$td("18.0 – 20.4°C"), tags$td("Pianka 3/2 mm"), tags$td("Brak")),
-                tags$tr(tags$td("≥ 20.5°C"), tags$td("Shorty 2 mm / UV"), tags$td("Brak"))
+                tags$tr(tags$td(class = "sg-mono fw-bold", style = "color:#16A34A;", "≥ 20.5°C"), tags$td("Shorty 2 mm / Koszulka UV"), tags$td("Tropical / Warm")),
+                tags$tr(tags$td(class = "sg-mono fw-bold", style = "color:#2A9D8F;", "17.5 – 20.4°C"), tags$td("Pianka długa 3/2 mm"), tags$td("Warm")),
+                tags$tr(tags$td(class = "sg-mono fw-bold", style = "color:#0284C7;", "14.0 – 17.4°C"), tags$td("Pianka 4/3 mm (opcj. buty)"), tags$td("Cool")),
+                tags$tr(tags$td(class = "sg-mono fw-bold", style = "color:#D97706;", "10.0 – 13.9°C"), tags$td("Pianka 5/4 mm + buty 3–5 mm"), tags$td("Cold")),
+                tags$tr(tags$td(class = "sg-mono fw-bold", style = "color:#E76F51;", "< 10.0°C"), tags$td("Zimowa 6/5 mm + kaptur, buty, rękawice"), tags$td("Cold + Basecoat"))
               )
             ),
             div(
-              class = "sg-data-note",
-              shiny::icon("database"),
-              span(
-                tags$strong("Wosk: "), "dobierany osobno wg temperatury wody (Cold < 14°C, Cool 14–19°C, Warm 19–24°C, Tropical > 24°C). ",
-                tags$strong("Dane: "), "Open-Meteo (Marine 1–7 dni, Weather 1–14 dni + estymacja hybrydowa 8–14 dni), bufor offline oraz Planer Sezonowy z 5-letnich median."
-              )
+              class = "sg-ratio-grid",
+              div(class = "sg-ratio-box", div(class = "text-muted", "Początkujący"), div(class = "sg-ratio-val", "0.90 × kg")),
+              div(class = "sg-ratio-box", div(class = "text-muted", "Średniozaaw."), div(class = "sg-ratio-val", "0.56 × kg")),
+              div(class = "sg-ratio-box", div(class = "text-muted", "Zaawansowany"), div(class = "sg-ratio-val", "0.39 × kg"))
             )
           )
         )
       )
+    )
+  ),
+
+  nav_spacer(),
+
+  nav_item(
+    div(
+      class = "sg-nav-actions",
+      tags$button(
+        id = "sgThemeToggleBtn",
+        type = "button",
+        class = "sg-theme-btn",
+        title = "Przełącz motyw: Jasny Piaskowy / Ciemny Ocean",
+        span(id = "sgThemeIcon", "☀️"),
+        span(id = "sgThemeLabel", "Piaskowy")
+      ),
+      uiOutput("data_status_banner", inline = TRUE)
     )
   )
 )
@@ -753,29 +779,28 @@ server <- function(input, output, session) {
     }
   )
 
-  # Baner statusu: dane na żywo / bufor sesji / tryb offline
+  # Odznaka statusu w górnym pasku: Online / Offline (Cache)
   output$data_status_banner <- renderUI({
     st <- forecast_cache_state()
     if (is.null(st)) {
-      return(div(class = "alert alert-secondary py-2 px-3 small mb-0", "Ładowanie prognozy..."))
+      return(span(class = "sg-nav-status sg-nav-loading", "Ładowanie..."))
     }
     ts_str <- format(st$timestamp, "%Y-%m-%d %H:%M")
     n_spots <- length(unique(st$data$spot_id))
 
     if (isTRUE(st$is_offline)) {
-      div(
-        class = "alert alert-warning py-2 px-3 small mb-0",
-        strong("Tryb offline"),
-        br(),
-        sprintf("Dane z pamięci lokalnej (%s) • %d spotów", ts_str, n_spots)
+      span(
+        class = "sg-nav-status sg-nav-offline alert-warning",
+        title = sprintf("Tryb offline: dane z cache (%s) • %d spotów", ts_str, n_spots),
+        span(class = "sg-nav-dot sg-dot-amber"),
+        sprintf("Offline (%s)", format(st$timestamp, "%d.%m %H:%M"))
       )
     } else {
-      mode_label <- if (identical(st$source_mode, "live_api")) "Dane na żywo (Open-Meteo)" else "Bufor sesji"
-      div(
-        class = "alert alert-success py-2 px-3 small mb-0",
-        strong(mode_label),
-        br(),
-        sprintf("Aktualizacja: %s • %d spotów", ts_str, n_spots)
+      span(
+        class = "sg-nav-status sg-nav-online",
+        title = sprintf("Open-Meteo aktualizacja: %s • %d spotów", ts_str, n_spots),
+        span(class = "sg-nav-dot sg-dot-green"),
+        "Online"
       )
     }
   })
